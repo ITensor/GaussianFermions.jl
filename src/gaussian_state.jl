@@ -1,5 +1,5 @@
 import LinearAlgebra as la
-using NamedArrays: NamedArray, names
+using NamedArrays: NamedArray, dimnames, names
 
 """
 GaussianState
@@ -94,3 +94,51 @@ has_spin(ϕ::GaussianState) = first(names(ϕ.orbitals, 1)) isa Spin
 
 Base.:*(ϕ::GaussianState, a::Number) = GaussianState(ϕ.orbitals, ϕ.occupancy, ϕ.trace * a^2)
 Base.:*(a::Number, ϕ::GaussianState) = *(ϕ, a)
+
+"""
+    check_orthonormal(ϕ::GaussianState; atol = 1.0e-10)
+
+Throw an error unless the orbitals of `ϕ` are orthonormal, i.e. ``Φ^† Φ = I``
+to within `atol` in every entry.
+"""
+function check_orthonormal(ϕ::GaussianState; atol = 1.0e-10)
+    Φ = Matrix(orbitals(ϕ))
+    err = maximum(abs, Φ' * Φ - la.I; init = 0.0)
+    if err > atol
+        error(
+            "Orbitals of GaussianState are not orthonormal: " *
+                "max |Φ†Φ - I| = $err exceeds atol = $atol"
+        )
+    end
+    return nothing
+end
+
+"""
+    orthonormalize(ϕ::GaussianState)
+
+Return a state equal to the pure state `ϕ` up to normalization, whose orbitals
+are orthonormal.
+
+The occupied orbitals ``Φ_\\mathrm{occ}`` are replaced by ``Q`` from the QR
+decomposition ``Φ_\\mathrm{occ} = Q R`` with the diagonal of ``R`` made
+positive. This makes the result unique and keeps the phase of the many-body
+state: it changes only by the factor ``\\det R > 0``. The unoccupied orbitals
+are replaced by an orthonormal basis of the complement of the occupied space.
+Columns stay in their original order.
+
+The `trace` of `ϕ` is carried over unchanged.
+"""
+function orthonormalize(ϕ::GaussianState)
+    ispure(ϕ) || error("orthonormalize is only defined for pure states")
+    f = occupancy(ϕ)
+    # Occupied columns first, so that they are orthonormalized among
+    # themselves and the unoccupied ones against them.
+    perm = [findall(>(0.5), f); findall(<=(0.5), f)]
+    Φ = Matrix(orbitals(ϕ))
+    F = la.qr(Φ[:, perm])
+    phases = map(r -> iszero(r) ? one(r) : sign(r), la.diag(F.R))
+    Q = Matrix(F.Q) * la.Diagonal(phases)
+    Φ[:, perm] = Q
+    orbs = NamedArray(Φ, Tuple(names(orbitals(ϕ))), Tuple(dimnames(orbitals(ϕ))))
+    return GaussianState(orbs, f, trace(ϕ))
+end

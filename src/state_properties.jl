@@ -2,11 +2,15 @@ import LinearAlgebra as la
 using DataStructures: BinaryMaxHeap
 
 """
-    correlation_matrix(ϕ::GaussianState; labels=labels(ϕ))
+    correlation_matrix(ϕ::GaussianState; labels=labels(ϕ), check_input=false)
 
 Compute the single-particle correlation matrix ``C_{ij} = \\langle c^\\dagger_i c_j \\rangle``
 for the state `ϕ`, given by ``C_{ij} = \\sum_n \\bar{d}^n_i \\, \\eta_n \\, d^j_n``
 where ``d^j_n`` are the orbitals and ``\\eta_n`` the occupancy values.
+
+This formula assumes the orbitals of `ϕ` are orthonormal. Passing
+`check_input = true` verifies this (at a cost comparable to computing ``C``
+itself) and throws an error if it does not hold.
 
 For a pure state (all ``\\eta_n \\in \\{0,1\\}``), the correlation matrix is a
 projector: ``C^2 = C``.
@@ -26,7 +30,8 @@ _, ϕ = gf.ground_state(H; Nf = 2)
 C = gf.correlation_matrix(ϕ)
 ```
 """
-function correlation_matrix(ϕ::GaussianState; labels = labels(ϕ))
+function correlation_matrix(ϕ::GaussianState; labels = labels(ϕ), check_input = false)
+    check_input && check_orthonormal(ϕ)
     orbs = Matrix(orbitals(ϕ)[labels, :])
     C = trace(ϕ) * (conj.(orbs) * la.Diagonal(occupancy(ϕ)) * transpose(orbs))
     return NamedArray(C, (labels, labels), ("Labels", "Labels"))

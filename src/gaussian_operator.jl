@@ -337,6 +337,17 @@ Evolve the Gaussian state `ψ` under Hamiltonian `H` to each time point in `time
 diagonalized once and the propagator ``e^{-iHt}`` is evaluated at all time points
 efficiently.
 
+Times can be real or complex. A real time gives unitary evolution, which keeps
+the orbitals orthonormal. A complex time does not, so the evolved orbitals are
+re-orthonormalized with [`orthonormalize`](@ref GaussianFermions.orthonormalize), which keeps the phase of the
+state but not its norm: the `trace` is carried over unchanged. Complex times
+are only supported for pure states.
+
+The evolved occupied orbitals become nearly parallel as ``|\\mathrm{Im}\\,t|``
+grows, so a single large imaginary-time step loses accuracy once their
+conditioning reaches machine precision. For long imaginary-time evolution,
+take repeated moderate steps.
+
 # Example
 
 ```julia
@@ -352,12 +363,25 @@ times = 0.0:0.1:10.0
 ```
 """
 function time_evolve(H::GaussianOperator, times, ψ::GaussianState)
-    prop = im * greens_function(H, times)
-    ψt = [
-        GaussianState(prop[j, :, :] * orbitals(ψ), occupancy(ψ), trace(ψ)) for
-            j in 1:length(times)
-    ]
-    return ψt
+    if !all(isreal, times) && !ispure(ψ)
+        error("time_evolve with non-real times is only supported for pure states")
+    end
+    ϵ, V = energies_states(H)
+    V = Matrix(V)
+    # Orbitals in the eigenbasis of H, computed once for all times
+    A = V' * Matrix(orbitals(ψ))
+    orbital_names = Tuple(names(orbitals(ψ)))
+    orbital_dimnames = Tuple(dimnames(orbitals(ψ)))
+    return map(times) do t
+        # Factor out the real scale |e^{-iϵ*t}| of the largest factor to avoid
+        # overflow; it only changes the norm, which is not tracked here.
+        τ = imag(t)
+        ϵ_max = τ > 0 ? maximum(ϵ) : minimum(ϵ)
+        factors = @. exp(-im * real(t) * ϵ + τ * (ϵ - ϵ_max))
+        orbs = NamedArray(V * la.Diagonal(factors) * A, orbital_names, orbital_dimnames)
+        ψt = GaussianState(orbs, occupancy(ψ), trace(ψ))
+        return isreal(t) ? ψt : orthonormalize(ψt)
+    end
 end
 
 """
@@ -365,7 +389,9 @@ end
 
 Evolve the Gaussian state `ψ` forward by a time step `t` under Hamiltonian `H`
 (Schrödinger picture). The time step `t` can be of arbitrary size and can be
-real or complex. Returns a new [`GaussianState`](@ref).
+real or complex; for complex `t` see the notes in
+[`time_evolve(H, times, ψ)`](@ref) about normalization and large steps.
+Returns a new [`GaussianState`](@ref).
 
 See also [`time_evolve(H, times, ψ)`](@ref) for evolving to multiple time points at once.
 
