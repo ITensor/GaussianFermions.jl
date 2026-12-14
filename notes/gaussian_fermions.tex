@@ -20,7 +20,9 @@
 \newcommand{\CCQ}{Center for Computational Quantum Physics, Flatiron Institute, 162 5th Avenue, New York, NY 10010, USA}
 
 \newtheorem{remark}{Remark}
-\newcommand{\ms}[1]{\textcolor{blue}{[MS: #1]}}
+\newcommand{\ms}[1]{\textcolor{blue}{[#1]}}
+\newcommand{\msc}[1]{\textcolor{blue}{[MS: #1]}}
+
 \newtheorem{theorem}{Theorem}
 
 \begin{document}
@@ -164,30 +166,30 @@ A typical additional assumption is that for a closed system the total number of 
 A special subset of many-particle fermionic states are the \emph{Gaussian states}, more commonly known as \emph{Slater determinants}.
 The general form of a Gaussian state with four fermions is:
 \begin{align}
-\ket{\Psi} & = \hat{A}^\dagger \hat{B}^\dagger \hat{C}^\dagger \hat{D}^\dagger \ket{0} \nonumber \\
-& = \left( \sum_{i_1=1}^N A^{i_1} \hat{c}^\dagger_{i_1} \right) \left( \sum_{i_2=1}^N B^{i_2} \hat{c}^\dagger_{i_2} \right) \left( \sum_{i_3=1}^N C^{i_3} \hat{c}^\dagger_{i_3} \right) \left( \sum_{i_4=1}^N D^{i_4} \hat{c}^\dagger_{i_4} \right) \ket{0} \ \ \ .
+\ket{\Psi} & = \hat{a}^\dagger \hat{b}^\dagger \hat{d}^\dagger \hat{f}^\dagger \ket{0} \nonumber \\
+& = \left( \sum_{i_1=1}^N a^{i_1} \hat{c}^\dagger_{i_1} \right) \left( \sum_{i_2=1}^N b^{i_2} \hat{c}^\dagger_{i_2} \right) \left( \sum_{i_3=1}^N d^{i_3} \hat{c}^\dagger_{i_3} \right) \left( \sum_{i_4=1}^N f^{i_4} \hat{c}^\dagger_{i_4} \right) \ket{0} \ \ \ .
 \end{align}
-Above we have introduced operators such as $\hat{A} =  \sum_{i_1=1}^N A^{i_1} \hat{c}^\dagger_{i_1}$. One describes the state above by saying that it contains four fermions which are in the ``orbitals'' or ``single-particle wavefunctions'' $\vec{A}, \vec{B}, \vec{C}$ and $\vec{D}$. These orbitals are vectors $\vec{A}= [A^1 \ A^2 \ \ldots A^N]$ which are unit-normalized. The vectors are not required to be orthogonal, though the properties of the state are simpler to understand if they are.
+Above we have introduced operators such as $\hat{a} =  \sum_{i_1=1}^N a^{i_1} \hat{c}^\dagger_{i_1}$. One describes the state above by saying that it contains four fermions which are in the ``orbitals'' or ``single-particle wavefunctions'' $\mathbf{a}, \mathbf{b}, \mathbf{d}$ and $\mathbf{f}$. These orbitals are vectors $\mathbf{a}= [a^1 \ a^2 \ \ldots a^N]$ which are unit-normalized. The vectors are not required to be orthogonal, though the properties of the state are simpler to understand if they are.
 
 The Gaussian states are quite special and far from being a general fermionic state, even though they are elements of the general vector space of fermionic many-body states. To see that the Gaussian states are not general, let us write a two-particle Gaussian state 
-$\ket{AB} = \hat{A}^\dagger \hat{B}^\dagger \ket{0}$ in the general form Eq.~(\ref{eqn:general_state}) for a fermionic state.
-We see that for the state $\ket{AB}$, the amplitudes $\Psi^{n_1 n_2 \cdots n_N}$ take the form:
+$\ket{ab} = \hat{a}^\dagger \hat{b}^\dagger \ket{0}$ in the general form Eq.~(\ref{eqn:general_state}) for a fermionic state.
+We see that for the state $\ket{ab}$, the amplitudes $\Psi^{n_1 n_2 \cdots n_N}$ take the form:
 \begin{align}
-\Psi^{0_1 0_2 \cdots 1_i \cdots 1_j \cdots 0_N} & = A_i B_j \ \  \text{ for}\ \sum_i n_i = 2\\
+\Psi^{0_1 0_2 \cdots 1_i \cdots 1_j \cdots 0_N} & = a_i b_j \ \  \text{ for}\ \sum_i n_i = 2\\
 \Psi^{n_1 n_2 \cdots n_N} & = 0 \ \ \ \ \  \ \ \text{otherwise for}\ \sum_i n_i \neq 2 \ \ .
 \end{align}
-So the amplitude tensor $\Psi$ of $\ket{AB}$ is constructed from two vectors (it is rank-2 in a certain sense \footnote{The amplitude tensor for $\ket{AB}$ or a general two-particle Gaussian state is actually a bond-dimension 2 or rank 2 matrix product state}) and is not fully general.
+So the amplitude tensor $\Psi$ of $\ket{ab}$ is constructed from two vectors (it is rank-2 in a certain sense \footnote{The amplitude tensor for $\ket{ab}$ or a general two-particle Gaussian state is actually a bond-dimension 2 or rank 2 matrix product state}) and is not fully general.
 
 To understand the origin of the name Slater determinant, consider the basis defined as $\ket{i} = \hat{c}^\dagger_i \ket{0}$, the so-called ``real-space basis''.
 Expressing states in this basis is known as \emph{first quantization}.
-We can express the amplitudes of $\ket{AB}$ in this basis, as $\psi_{AB}(i,j) = \braket{i,j|AB} = (c^\dagger_i c^\dagger_j \ket{0})^\dagger \ket{AB} = \bra{0} c_j c_i \ket{AB}$. One finds that
+We can express the amplitudes of $\ket{ab}$ in this basis, as $\psi(i,j) = \braket{i,j|ab} = (\hat{c}^\dagger_i \hat{c}^\dagger_j \ket{0})^\dagger \ket{ab} = \bra{0} \hat{c}_j \hat{c}_i \ket{ab}$. One finds that
 \begin{align}
-\psi_{AB}(i,j) =  A^i B^j - B^i A^j  \label{eq:two_particle_slater}
+\psi(i,j) =  a^i b^j - b^i a^j  \label{eq:two_particle_slater}
 \end{align}
 such that the amplitudes in real space take the form of an antisymmetric function.
-It was pointed out by Slater that expressions of the above type can be written as determinants of matrices whose columns are the orbital vectors $\vec{A}, \vec{B}, \ldots$ and whose rows are the spatial positions $i=1,2, \ldots, N$, hence the name Slater determinant. 
+It was pointed out by Slater that expressions of the above type can be written as determinants of matrices whose columns are the orbital vectors $\mathbf{a}, \mathbf{b}, \ldots$ and whose rows are the spatial positions $i=1,2, \ldots, N$, hence the name Slater determinant. 
 
-The first-quantized basis can be convenient for proving facts such as if $\vec{A} = \vec{B}$, then the state $\ket{AB} = 0$, as is evident from Eq.~(\ref{eq:two_particle_slater}) above. In the more general setting, the requirement that orbitals required be independent is known as the \emph{Pauli exclusion principle}. It is not a separate axiom about fermions, but follows from their vector space properties.
+The first-quantized basis can be convenient for proving facts such as if $\mathbf{a} = \mathbf{b}$, then the state $\ket{ab} = 0$, as is evident from Eq.~(\ref{eq:two_particle_slater}) above. In the more general setting, the requirement that orbitals required be independent is known as the \emph{Pauli exclusion principle}. It is not a separate axiom about fermions, but follows from their vector space properties.
 
 
 \section{Static Properties of Gaussian States}
@@ -196,7 +198,7 @@ The first-quantized basis can be convenient for proving facts such as if $\vec{A
 In this section we will consider static or time-independent properties of Gaussian states. Here we consider only pure states. 
 To define a generic Gaussian state, start by defining a matrix of orbitals $d^{j}\!_m$.
 This is assumed to be a unitary matrix $\bar{d}^{m'}\!_j d^j\!_m = \delta^{m'}_m$.
-The $m^\text{th}$ column $[\vec{d}_{(m)}]^{j} = d^{j}\!_m$ can be interpreted as the real-space wavefunction
+The $m^\text{th}$ column $[\mathbf{d}_{(m)}]^{j} = d^{j}\!_m$ can be interpreted as the real-space wavefunction
 for the single fermion that will be created by the $\hat{d}^\dagger_m$ operator defined below.
 
 Now define the operator $\hat{d}^\dagger_m$ and its conjugate as
@@ -289,6 +291,29 @@ Consider two Gaussian pure states $\ket{\mathbf{m}}_d$ and $\ket{\mathbf{n}}_f$ 
 \end{align}
 where the number of particles $N$ is taken to be the same. (Otherwise the inner product of these states is zero.)
 
+\msc{To be finished}
+
+\subsection{Symmetries of Gaussian States}
+
+Consider a pure Gaussian state built by acting creation operators
+\begin{align}
+\hat{d}^\dagger_m & = \sum_j d^j\!_m \, \hat{c}^\dagger_j 
+\end{align}
+to define the state
+\begin{align}
+\ket{\mathbf{m}} = \hat{d}^\dagger_{m_1} \hat{d}^\dagger_{m_2} \hat{d}^\dagger_{m_3} \cdots \hat{d}^\dagger_{m_N} \ket{0} \ .
+\end{align}
+Take the vectors $\mathbf{d}_m$ where $(\mathbf{d}_m)^j = d^j_m$ to be orthonormal. Then if we take the space to be a tensor product of $L$ sites or fundamental vector spaces, then the vectors $\mathbf{d}_m$ with $m=1,2,\ldots,N$ form a basis of a subspace $\mathcal{O}^{(1)}$ of dimension $N$ and there is another basis $\mathbf{\tilde{d}}_n$ of dimension $L-N$ of the complementary subspace $\mathcal{O}^{(0)} = (\mathcal{O}^{(1)})^\perp$. One calls the subspace $\mathcal{O}^{(1)}$ the ``active space'' and $\mathcal{O}^{(0)}$ the ``inactive space''.
+
+An important symmetry of such a pure Gaussian state is that it is preserved by any unitary rotation that acts only within the active space, or the only within the inactive space, or both (i.e. does not mix vectors between the active and inactive spaces).
+
+So we can define a different basis of active orbitals $f^i_m = \sum_{j=1}^L U^i_j d^j_m$ for some unitary matrix $U$, define operators $\hat{f}^\dagger_m = \sum_{i} f^i_m \hat{c}^\dagger_i$, and see that 
+\begin{align}
+\hat{f}^\dagger_{m_1} \hat{f}^\dagger_{m_2} \hat{f}^\dagger_{m_3} \cdots \hat{f}^\dagger_{m_N} \ket{0} = \\
+\Big(\prod_{p=1}^N \hat{f}^\dagger_{p}\Big) \ket{0} = \\
+\Big(\prod_{p=1}^N \sum_j U^i_j d^j_p \hat{c}^\dagger_j \Big) \ket{0}
+\end{align}
+\msc{To be completed}
 
 \section{Dynamics of Gaussian States}
 
@@ -376,7 +401,7 @@ In all the results above, the $\nu_n$ are the occupation numbers of the ground s
 
 These results can all be derived using Eqs.~(\ref{eq:phidag_op}) and (\ref{eq:phi_op}) to transform the $\hat{c}$ and $\hat{c}^\dagger$ into linear combinations of the $\hat{\phi}$, $\hat{\phi}^\dagger$ operators. Then the results above follow from the time evolution of the $\hat{\phi}$ operators Eqs.~(\ref{eq:phi_t_evol}) and (\ref{eq:phidag_t_evol}).
 
-The factor of $-i$ in the definition of $G^R$ helps its Fourier transform have a particularly simple form. The Fourier transform of $f(t) = \theta(t) e^{-i \epsilon t}$ is $\tilde{f}(w) = i/(\omega - \epsilon + i \alpha)$ with $\alpha > 0$ a small broadening factor. Using this fact in Eq.~(\ref{eq:GR}) gives the expression for $G^R$ in frequency space
+The factor of $-i$ in the definition of $G^R$ helps its Fourier transform have a particularly simple form. The Fourier transform of $f(t) = \theta(t) e^{-i \epsilon t} e^{-\alpha t}$ is $\tilde{f}(w) = i/(\omega - \epsilon + i \alpha)$ with $\alpha > 0$ a small damping or broadening factor. Using this fact in Eq.~(\ref{eq:GR}) gives the expression for $G^R$ in frequency space
 \begin{align}
 \boxed{ \tilde{G}^{R\, i}_j(\omega)  = \sum_n \frac{\phi^i_n \bar{\phi}_j^n}{\omega - \epsilon_n + i \alpha} = \frac{1}{\omega - \mathbf{h} + i \alpha} } \ \ .
 \end{align}
@@ -545,21 +570,21 @@ the state can be written as:
 \end{align}
 Using the above analysis of the correlation matrix and defining columns of the $A$ and $B$ matrices as
 \begin{align}
-(\vec{a}_j)^{i} = A^i\,_j  \\
-(\vec{b}_j)^{i} = B^i\,_j  \\
+(\mathbf{a}_j)^{i} = A^i\,_j  \\
+(\mathbf{b}_j)^{i} = B^i\,_j  \\
 \end{align}
-the occupied orbitals $(\vec{\psi}^{(1)}_j)^{j'} = \psi^{(1) j'}_j$ are 
+the occupied orbitals $(\mathbf{\psi}^{(1)}_j)^{j'} = \psi^{(1) j'}_j$ are 
 \begin{align}
-\vec{\psi}^{(1)}_j = \begin{bmatrix}
-\sqrt{\nu_j} & \vec{a}_j \\
-\sqrt{1-\nu_j} &  \vec{b}_j \\
+\mathbf{\psi}^{(1)}_j = \begin{bmatrix}
+\sqrt{\nu_j} & \mathbf{a}_j \\
+\sqrt{1-\nu_j} &  \mathbf{b}_j \\
 \end{bmatrix} \label{eq:occupied_orbital}
 \end{align}
 For completeness, one can also find the unoccupied orbitals to be 
 \begin{align}
-\vec{\psi}^{(0)}_j = \begin{bmatrix}
-\sqrt{1-\nu_j} & \vec{a}_j \\
-- \sqrt{\nu_j} &  \vec{b}_j \\
+\mathbf{\psi}^{(0)}_j = \begin{bmatrix}
+\sqrt{1-\nu_j} & \mathbf{a}_j \\
+- \sqrt{\nu_j} &  \mathbf{b}_j \\
 \end{bmatrix}
 \end{align}
 Using (\ref{eq:occupied_orbital}), the occupied orbital creation operators can be written as
@@ -568,9 +593,13 @@ Using (\ref{eq:occupied_orbital}), the occupied orbital creation operators can b
 \end{align}
 where
 \begin{align}
-\hat{a}^\dagger_j & = \sum_{i \in A} (\vec{a}_j)^i \hat{c}^\dagger_i \\
-\hat{b}^\dagger_j & = \sum_{i \in B} (\vec{b}_j)^i \hat{c}^\dagger_i
+\hat{a}^\dagger_j & = \sum_{i \in A} (\mathbf{a}_j)^i \hat{c}^\dagger_i \\
+\hat{b}^\dagger_j & = \sum_{i \in B} (\mathbf{b}_j)^i \hat{c}^\dagger_i
 \end{align}
 are creation operators supported in regions $A$ and $B$ respectively.
+
+\subsection{Interpretation}
+
+\msc{This section will discuss how to interpret the Schmidt decomposition. How do the $\mathbf{\psi}^{(1)}$ vectors relate to an arbitrary basis of the natural orbitals, or one derived for a different A-B bipartition? The idea is that one can perform arbitrary rotations of the active and inactive orbital subspaces and the Schmidt decomposition is a special choice. What properties does this basis have that make it yield a Schmidt decomposition and why would another, arbitrary basis not yield one?}
 
 \end{document}
