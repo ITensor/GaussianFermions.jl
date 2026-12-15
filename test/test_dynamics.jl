@@ -1,4 +1,5 @@
 import GaussianFermions as gf
+using LinearAlgebra: Diagonal, det
 using Printf: @printf
 using Test
 
@@ -102,4 +103,89 @@ end
         [only(real(gf.density(ϕs[j]; labels = 1:1))) for j in 1:length(time_range)]
 
     @test densities_range ≈ densities_loop atol = 1.0e-10
+end
+
+# Correlation matrix of the span of the occupied orbitals of K Φ, computed
+# directly from the projector KΦ (Φ†K†KΦ)⁻¹ Φ†K† without orthonormalizing.
+function evolved_correlation(H, t, ϕ)
+    ϵ, V = gf.energies_states(H)
+    V = Matrix(V)
+    K = V * Diagonal(exp.(-im * t * ϵ)) * V'
+    occ = findall(>(0.5), gf.occupancy(ϕ))
+    KΦ = K * Matrix(gf.orbitals(ϕ))[:, occ]
+    P = KΦ * ((KΦ' * KΦ) \ KΦ')
+    return conj(P)
+end
+
+@testset "Complex Time Evolution" begin
+    N = 10
+    Nf = 3
+    H = fermion_chain_h(N)
+    E0, ϕg = gf.ground_state(H; Nf)
+
+    # A pure state that is not an eigenstate of H
+    H_quench = H + gf.add_hop(gf.GaussianOperator(N), 2, 3, 0.7)
+    _, ϕ0 = gf.ground_state(H_quench; Nf)
+
+    @testset "Orbitals stay orthonormal, particle number conserved" begin
+        for t in (-2.0im, 0.5 - 1.5im, 1.0im)
+            ϕt = gf.time_evolve(H, t, ϕ0)
+            C = gf.correlation_matrix(ϕt; check_input = true)
+            @test sum(real, gf.density(ϕt)) ≈ Nf
+            @test C * C ≈ C atol = 1.0e-10
+            @test Matrix(C) ≈ evolved_correlation(H, t, ϕ0) atol = 1.0e-10
+        end
+    end
+
+    @testset "Large step does not overflow" begin
+        ϕt = gf.time_evolve(H, -1000.0im, ϕ0)
+        @test all(isfinite, Matrix(gf.orbitals(ϕt)))
+        @test isnothing(gf.check_orthonormal(ϕt))
+        @test sum(real, gf.density(ϕt)) ≈ Nf
+    end
+
+    @testset "Phase is preserved" begin
+        # ⟨ϕ0|e^{-iHt}|ϕ0⟩ = det(Φ₀† K Φ₀) up to a positive factor
+        t = 0.7 - 0.3im
+        ϵ, V = gf.energies_states(H)
+        K = Matrix(V) * Diagonal(exp.(-im * t * ϵ)) * Matrix(V)'
+        occ = findall(>(0.5), gf.occupancy(ϕ0))
+        Φ0 = Matrix(gf.orbitals(ϕ0))[:, occ]
+        exact = det(Φ0' * K * Φ0)
+        ovlp = gf.inner(ϕ0, gf.time_evolve(H, t, ϕ0))
+        @test ovlp / abs(ovlp) ≈ exact / abs(exact)
+    end
+
+    @testset "Unoccupied orbitals listed first" begin
+        # Same state with its columns reordered
+        perm = sortperm(gf.occupancy(ϕ0))
+        ϕp = gf.GaussianState(gf.orbitals(ϕ0)[:, perm], gf.occupancy(ϕ0)[perm])
+        t = 0.3 - 1.2im
+        Cp = gf.correlation_matrix(gf.time_evolve(H, t, ϕp); check_input = true)
+        @test Matrix(Cp) ≈ evolved_correlation(H, t, ϕ0) atol = 1.0e-10
+    end
+
+    @testset "Imaginary time stepping reaches ground state" begin
+        ϕτ = ϕ0
+        for _ in 1:100
+            ϕτ = gf.time_evolve(H, -0.5im, ϕτ)
+        end
+        @test gf.expect(H, ϕτ) ≈ E0 atol = 1.0e-8
+        @test abs(gf.inner(ϕg, ϕτ)) ≈ 1 atol = 1.0e-8
+    end
+
+    @testset "Time range matches single steps" begin
+        times = [0.1, 0.2 - 0.4im, -1.5im]
+        ϕs = gf.time_evolve(H, times, ϕ0)
+        for (j, t) in enumerate(times)
+            @test Matrix(gf.orbitals(ϕs[j])) ≈ Matrix(gf.orbitals(gf.time_evolve(H, t, ϕ0)))
+        end
+    end
+
+    @testset "Mixed states require real times" begin
+        ρ = gf.thermal_state(H, 1.0)
+        @test gf.time_evolve(H, 0.3, ρ) isa gf.GaussianState
+        @test_throws ErrorException gf.time_evolve(H, -0.1im, ρ)
+        @test_throws ErrorException gf.time_evolve(H, [0.1, -0.1im], ρ)
+    end
 end

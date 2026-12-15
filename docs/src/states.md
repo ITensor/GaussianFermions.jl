@@ -22,3 +22,10 @@ GaussianFermions.labels(::GaussianFermions.GaussianState)
 GaussianFermions.ispure
 GaussianFermions.has_spin
 ```
+
+## Orthonormality
+
+```@docs
+GaussianFermions.orthonormalize
+GaussianFermions.check_orthonormal
+```

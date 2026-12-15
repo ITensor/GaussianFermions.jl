@@ -60,3 +60,21 @@ end
     ν_direct = real(eigvals(Matrix(gf.correlation_matrix(ϕβ; labels = 4:N))))
     @test sort(gf.reduced_occupations(ϕβ, 4:N)) ≈ sort(ν_direct)
 end
+
+@testset "Correlation Matrix Input Check" begin
+    N = 8
+    H = fermion_chain_h(N)
+    _, ϕ = gf.ground_state(H; Nf = 3)
+    C = gf.correlation_matrix(ϕ)
+    @test gf.correlation_matrix(ϕ; check_input = true) ≈ C
+    @test gf.density(ϕ; check_input = true) ≈ gf.density(ϕ)
+
+    # Orbitals that are not orthonormal
+    bad_orbs = copy(gf.orbitals(ϕ))
+    bad_orbs[:, 1] .*= 2
+    ϕ_bad = gf.GaussianState(bad_orbs, gf.occupancy(ϕ))
+    @test_throws ErrorException gf.correlation_matrix(ϕ_bad; check_input = true)
+    @test_throws ErrorException gf.density(ϕ_bad; check_input = true)
+    # No check by default
+    @test !(Matrix(gf.correlation_matrix(ϕ_bad)) ≈ Matrix(C))
+end
