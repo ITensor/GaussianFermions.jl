@@ -169,15 +169,6 @@ end
         @test gf.density(ϕgτ) ≈ gf.density(ϕg)
     end
 
-    @testset "Unoccupied orbitals listed first" begin
-        # Same state with its columns reordered
-        perm = sortperm(gf.occupancy(ϕ0))
-        ϕp = gf.GaussianState(gf.orbitals(ϕ0)[:, perm], gf.occupancy(ϕ0)[perm])
-        t = 0.3 - 1.2im
-        Cp = gf.correlation_matrix(gf.time_evolve(H, t, ϕp); check_input = true)
-        @test Matrix(Cp) ≈ evolved_correlation(H, t, ϕ0) atol = 1.0e-10
-    end
-
     @testset "Imaginary time stepping reaches ground state" begin
         ϕτ = ϕ0
         for _ in 1:100

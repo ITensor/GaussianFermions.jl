@@ -176,3 +176,71 @@ end
         @test gf.loginner(ϕ1, ϕ2) ≈ n * log(cos(θ))
     end
 end
+
+@testset "Only Occupied Orbitals Are Stored" begin
+    N = 8
+    Nf = 3
+    H = fermion_chain_h(N)
+    E0, ψ = gf.ground_state(H; Nf)
+    tol = gf.default_tolerance()
+
+    @testset "Ground states" begin
+        @test size(gf.orbitals(ψ)) == (N, Nf)
+        @test all(==(1), gf.occupancy(ψ))
+        @test gf.ispure(ψ)
+        @test gf.nparticles(ψ) == Nf
+        @test gf.expect(H, ψ) ≈ E0
+        _, vac = gf.ground_state(H; Nf = 0)
+        @test size(gf.orbitals(vac)) == (N, 0)
+        @test gf.nparticles(vac) == 0
+        @test gf.inner(vac, vac) ≈ 1
+    end
+
+    @testset "Constructor drops unoccupied orbitals" begin
+        # All N eigenvectors, with the empty ones listed first
+        ϵ, V = gf.energies_states(H)
+        f = [zeros(N - Nf); ones(Nf)]
+        ϕ = gf.GaussianState(V[:, [(Nf + 1):N; 1:Nf]], f)
+        @test size(gf.orbitals(ϕ)) == (N, Nf)
+        @test gf.inner(ψ, ϕ) ≈ 1
+
+        # The threshold is default_tolerance()
+        ρ = gf.GaussianState(V[:, 1:3], [1.0, tol / 10, 10 * tol])
+        @test gf.occupancy(ρ) == [1.0, 10 * tol]
+        @test !gf.ispure(ρ)
+        @test gf.ispure(gf.GaussianState(V[:, 1:2], [1.0, 1 - tol / 10]))
+    end
+
+    @testset "Thermal states" begin
+        ρ = gf.thermal_state(H, 1.0)
+        @test size(gf.orbitals(ρ)) == (N, N)
+        @test !gf.ispure(ρ)
+        # At low temperature only levels with occupancy above the tolerance are kept
+        _, ψhalf = gf.ground_state(H; Nf = N ÷ 2)
+        ρ_cold = gf.thermal_state(H, 100.0)
+        @test gf.ispure(ρ_cold)
+        @test size(gf.orbitals(ρ_cold)) == (N, N ÷ 2)
+        @test gf.correlation_matrix(ρ_cold) ≈ gf.correlation_matrix(ψhalf)
+    end
+
+    @testset "Creation and annihilation" begin
+        v = randn(N)
+        ψ_plus = gf.apply(gf.CreationOperator(1:N, v), ψ)
+        @test size(gf.orbitals(ψ_plus)) == (N, Nf + 1)
+        @test gf.nparticles(ψ_plus) == Nf + 1
+        ψ_minus = gf.apply(gf.AnnihilationOperator(1:N, v), ψ)
+        @test size(gf.orbitals(ψ_minus)) == (N, Nf - 1)
+        @test gf.nparticles(ψ_minus) == Nf - 1
+
+        # Down to the vacuum and back
+        _, ψ1 = gf.ground_state(H; Nf = 1)
+        vac = gf.apply(gf.AnnihilationOperator(1:N, v), ψ1)
+        @test size(gf.orbitals(vac)) == (N, 0)
+        @test gf.trace(vac) ≈ abs2(v' * Matrix(gf.orbitals(ψ1))[:, 1])
+        @test size(gf.orbitals(gf.apply(gf.CreationOperator(1:N, v), vac))) == (N, 1)
+
+        ρ = gf.thermal_state(H, 1.0)
+        @test_throws ErrorException gf.apply(gf.CreationOperator(1:N, v), ρ)
+        @test_throws ErrorException gf.apply(gf.AnnihilationOperator(1:N, v), ρ)
+    end
+end
