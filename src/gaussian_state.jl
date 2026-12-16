@@ -11,16 +11,30 @@ site labels (spinless fermions) or [`Up`](@ref)/[`Dn`](@ref) spin labels
 A pure state has a `occupancy` vector with entries fₙ=0,1.
 A mixed state can have fractional occupancies fₙ ∈ [0,1].
 
+The orbitals and occupancies fix the state up to an overall scalar. For a pure
+state the phase of that scalar is held by the orbitals, and its magnitude by
+`logtrace`, the logarithm of the trace of the density matrix (``\\log⟨ψ|ψ⟩``
+for a pure state |ψ⟩). Storing the logarithm keeps the norm representable under
+imaginary-time evolution, where it grows or decays exponentially. See
+[`trace`](@ref GaussianFermions.trace) and
+[`logtrace`](@ref GaussianFermions.logtrace).
+
 The single-particle density matrix or correlation matrix
 for such a state is given by
 C_ij = ∑ₙ ϕ̄_in f_n ϕ_jn
+when the orbitals are orthonormal, as they are for every state the package
+returns.
+
+    GaussianState(orbitals::NamedArray, occupancy::Vector; logtrace = 0.0)
+
+Construct a Gaussian state, normalized by default.
 """
 struct GaussianState <: AbstractGaussianState
     orbitals::NamedArray
     occupancy::Vector
-    trace::Float64
-    function GaussianState(orbitals::NamedArray, occupancy::Vector, trace::Float64 = 1.0)
-        return new(orbitals, occupancy, trace)
+    logtrace::Float64
+    function GaussianState(orbitals::NamedArray, occupancy::Vector; logtrace::Real = 0.0)
+        return new(orbitals, occupancy, logtrace)
     end
 end
 
@@ -41,31 +55,48 @@ orbital `n`: `fₙ = 0` or `1` for a pure state, or `fₙ ∈ [0,1]` for a mixed
 occupancy(ϕ::GaussianState) = ϕ.occupancy
 
 """
+    logtrace(ϕ::GaussianState)
+
+Return the logarithm of the trace of the density matrix of the Gaussian state.
+For a pure Gaussian state |ψ⟩ this is ``\\log⟨ψ|ψ⟩``. It is `-Inf` for the
+zero state.
+"""
+logtrace(ϕ::GaussianState) = ϕ.logtrace
+
+"""
     trace(ϕ::GaussianState)
 
 Return the trace of the density matrix of the Gaussian state. For a pure
-Gaussian state |ψ⟩ this is ⟨ψ|ψ⟩. Note that this is a separately stored number
-and is not computed from the orbital or occupancy data of the Gaussian state.
+Gaussian state |ψ⟩ this is ⟨ψ|ψ⟩. It is computed as `exp(logtrace(ϕ))`, so it
+can overflow or underflow where [`logtrace`](@ref GaussianFermions.logtrace)
+does not.
 """
-trace(ϕ::GaussianState) = ϕ.trace
+trace(ϕ::GaussianState) = exp(logtrace(ϕ))
 
 """
     norm(ϕ::GaussianState)
 
 For a pure Gaussian state |ψ⟩ returns the norm √⟨ψ|ψ⟩.
 """
-la.norm(ϕ::GaussianState) = sqrt(trace(ϕ))
+la.norm(ϕ::GaussianState) = exp(logtrace(ϕ) / 2)
 
 Base.length(ϕ::GaussianState) = size(orbitals(ϕ), 1)
 
-Base.copy(ϕ::GaussianState) = GaussianState(orbitals(ϕ), occupancy(ϕ), trace(ϕ))
+function Base.copy(ϕ::GaussianState)
+    return GaussianState(orbitals(ϕ), occupancy(ϕ); logtrace = logtrace(ϕ))
+end
 
 """
     normalize(ϕ::GaussianState)
 
 Return a Gaussian state equivalent to ϕ but with unit norm i.e. a trace of 1.
 """
-normalize(ϕ::GaussianState) = GaussianState(orbitals(ϕ), occupancy(ϕ), 1.0)
+normalize(ϕ::GaussianState) = GaussianState(orbitals(ϕ), occupancy(ϕ))
+
+# Wrap an orbital matrix with the row and column names of the orbitals of ϕ
+function named_orbitals(ϕ::GaussianState, Φ::AbstractMatrix)
+    return NamedArray(Φ, Tuple(names(orbitals(ϕ))), Tuple(dimnames(orbitals(ϕ))))
+end
 
 """
     labels(ϕ::GaussianState)
@@ -92,8 +123,28 @@ Return `true` if the orbital labels of `ϕ` are spin labels ([`Up`](@ref) or [`D
 """
 has_spin(ϕ::GaussianState) = first(names(ϕ.orbitals, 1)) isa Spin
 
-Base.:*(ϕ::GaussianState, a::Number) = GaussianState(ϕ.orbitals, ϕ.occupancy, ϕ.trace * a^2)
-Base.:*(a::Number, ϕ::GaussianState) = *(ϕ, a)
+"""
+    *(a::Number, ϕ::GaussianState)
+
+Multiply the pure state `ϕ` by the scalar `a`. The trace is multiplied by
+``|a|^2`` and the phase of `a` is absorbed into the first occupied orbital.
+Throws an error for mixed states, and for a vacuum state (which has no orbital
+to hold the phase) when `a` is not real and positive.
+"""
+function Base.:*(a::Number, ϕ::GaussianState)
+    ispure(ϕ) || error("Scalar multiplication is only defined for pure GaussianStates")
+    phase = iszero(a) ? one(a) : sign(a)
+    orbs = orbitals(ϕ)
+    if !isone(phase)
+        n = findfirst(>(0.5), occupancy(ϕ))
+        isnothing(n) && error("Cannot multiply the vacuum state by a non-positive scalar")
+        Φ = Matrix(orbs) .* one(phase)
+        Φ[:, n] .*= phase
+        orbs = named_orbitals(ϕ, Φ)
+    end
+    return GaussianState(orbs, occupancy(ϕ); logtrace = logtrace(ϕ) + 2 * log(abs(a)))
+end
+Base.:*(ϕ::GaussianState, a::Number) = a * ϕ
 
 """
     check_orthonormal(ϕ::GaussianState; atol = 1.0e-10)
@@ -116,29 +167,35 @@ end
 """
     orthonormalize(ϕ::GaussianState)
 
-Return a state equal to the pure state `ϕ` up to normalization, whose orbitals
-are orthonormal.
+Return a state equal to the pure state `ϕ`, whose orbitals are orthonormal.
 
 The occupied orbitals ``Φ_\\mathrm{occ}`` are replaced by ``Q`` from the QR
 decomposition ``Φ_\\mathrm{occ} = Q R`` with the diagonal of ``R`` made
 positive. This makes the result unique and keeps the phase of the many-body
-state: it changes only by the factor ``\\det R > 0``. The unoccupied orbitals
-are replaced by an orthonormal basis of the complement of the occupied space.
-Columns stay in their original order.
-
-The `trace` of `ϕ` is carried over unchanged.
+state, whose amplitude changes by the factor ``\\det R > 0``. That factor is
+moved into the trace: `logtrace` increases by ``2 \\sum_i \\log R_{ii}``.
+The unoccupied orbitals are replaced by an orthonormal basis of the complement
+of the occupied space. Columns stay in their original order.
 """
 function orthonormalize(ϕ::GaussianState)
     ispure(ϕ) || error("orthonormalize is only defined for pure states")
     f = occupancy(ϕ)
     # Occupied columns first, so that they are orthonormalized among
     # themselves and the unoccupied ones against them.
-    perm = [findall(>(0.5), f); findall(<=(0.5), f)]
+    occ = findall(>(0.5), f)
+    perm = [occ; findall(<=(0.5), f)]
     Φ = Matrix(orbitals(ϕ))
-    F = la.qr(Φ[:, perm])
-    phases = map(r -> iszero(r) ? one(r) : sign(r), la.diag(F.R))
-    Q = Matrix(F.Q) * la.Diagonal(phases)
+    Q, R_diag = positive_qr(Φ[:, perm])
     Φ[:, perm] = Q
-    orbs = NamedArray(Φ, Tuple(names(orbitals(ϕ))), Tuple(dimnames(orbitals(ϕ))))
-    return GaussianState(orbs, f, trace(ϕ))
+    log_det_R = sum(log, R_diag[1:length(occ)]; init = 0.0)
+    return GaussianState(named_orbitals(ϕ, Φ), f; logtrace = logtrace(ϕ) + 2 * log_det_R)
+end
+
+# Thin QR decomposition Φ = Q R with the diagonal of R made positive.
+# Returns Q and the diagonal of R.
+function positive_qr(Φ::AbstractMatrix)
+    F = la.qr(Φ)
+    R_diag = la.diag(F.R)
+    phases = map(r -> iszero(r) ? one(r) : sign(r), R_diag)
+    return Matrix(F.Q) * la.Diagonal(phases), abs.(R_diag)
 end

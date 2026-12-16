@@ -6,6 +6,13 @@
 GaussianFermions.expect
 ```
 
+## Overlaps
+
+```@docs
+GaussianFermions.inner
+GaussianFermions.loginner
+```
+
 ## Correlation Functions
 
 ```@docs

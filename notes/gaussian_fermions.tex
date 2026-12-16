@@ -279,7 +279,16 @@ The state $\ket{\tilde{\eta}}$ is a Gaussian state and its correlation matrix $(
 \end{align}
 where $C_\phi$ is the correlation matrix of $\ket{\phi}$ and $w_1 = C_\phi w$ is the projection of $w$ onto the occupied subspace of $C_\phi$.
 
-Note that the states $\ket{\tilde{\psi}}$ or $\ket{\tilde{\eta}}$ are not normalized. This results in the trace of their correlation matrices $C_{\tilde{\psi}}$ or $C_{\tilde{\eta}}$ no longer having a trace equal to the correct particle number. (For $\ket{\tilde{\psi}}$ the correct particle number should be $N_\phi + 1$ and for $\ket{\tilde{\eta}}$ the correct particle number should be $N_\phi-1$.) If desired, the correct normalization can be restored by multiplying by the appropriate factor.
+Note that the states $\ket{\tilde{\psi}}$ or $\ket{\tilde{\eta}}$ are not normalized. This results in the trace of their correlation matrices $C_{\tilde{\psi}}$ or $C_{\tilde{\eta}}$ no longer having a trace equal to the correct particle number. (For $\ket{\tilde{\psi}}$ the correct particle number should be $N_\phi + 1$ and for $\ket{\tilde{\eta}}$ the correct particle number should be $N_\phi-1$.) Taking the trace of the boxed results above, using $\text{Tr}[C_\phi] = N_\phi$, shows that their norms are
+\begin{align}
+\braket{\tilde{\psi}|\tilde{\psi}} = ||v_0||^2 \ , \qquad \braket{\tilde{\eta}|\tilde{\eta}} = ||w_1||^2 \ ,
+\end{align}
+so the correlation matrices of the normalized states are
+\begin{align}
+\frac{C_{\tilde{\psi}}}{\braket{\tilde{\psi}|\tilde{\psi}}} = C_\phi + \hat{v}_0 \hat{v}_0^\dagger \ , \qquad
+\frac{C_{\tilde{\eta}}}{\braket{\tilde{\eta}|\tilde{\eta}}} = C_\phi - \hat{w}_1 \hat{w}_1^\dagger
+\end{align}
+where $\hat{v}_0 = v_0/||v_0||$ and $\hat{w}_1 = w_1/||w_1||$. Because $C_\phi v_0 = 0$ and $C_\phi w_1 = w_1$, these are again projectors, onto the occupied subspaces of $\ket{\tilde{\psi}}$ and $\ket{\tilde{\eta}}$.
 
 
 \subsection{Inner Product of Gaussian States}

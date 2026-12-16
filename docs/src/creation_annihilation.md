@@ -20,8 +20,9 @@ with label ``j``. Similarly, a general annihilation operator has the form
 \hat{w} = \sum_j \bar{w}_j \, \hat{c}_j
 ```
 
-When acting on a Gaussian state ``|\psi\rangle`` with correlation matrix ``C_\psi``,
-the resulting states are again Gaussian:
+When acting on a normalized Gaussian state ``|\psi\rangle`` with correlation
+matrix ``C_\psi``, the resulting states are again Gaussian, with unnormalized
+correlation matrices ``\langle \cdot | \hat{c}^\dagger_i \hat{c}_j | \cdot \rangle``:
 
 - **Creation**: ``|\tilde{\psi}\rangle = \hat{v}^\dagger |\psi\rangle`` has correlation
   matrix ``C_{\tilde{\psi}} = \|v_0\|^2 \, C_\psi + v_0 v_0^\dagger`` where
@@ -32,8 +33,13 @@ the resulting states are again Gaussian:
   ``w_1 = C_\psi w`` is the projection onto the occupied subspace.
 
 The resulting states are unnormalized. Their squared norms (``\|v_0\|^2`` or
-``\|w_1\|^2``) are stored in the `trace` field of
-the returned [`GaussianState`](@ref GaussianFermions.GaussianState).
+``\|w_1\|^2``, times ``\langle\psi|\psi\rangle`` when ``|\psi\rangle`` is not
+normalized) are returned by [`trace`](@ref GaussianFermions.trace) applied to
+the resulting [`GaussianState`](@ref GaussianFermions.GaussianState). Like
+every property of a state,
+[`correlation_matrix`](@ref GaussianFermions.correlation_matrix) returns the
+normalized correlation matrix, i.e. the matrices above divided by the squared
+norm.
 
 ## Types
 

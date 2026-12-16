@@ -78,3 +78,101 @@ end
     # No check by default
     @test !(Matrix(gf.correlation_matrix(ϕ_bad)) ≈ Matrix(C))
 end
+
+@testset "Norm Tracking" begin
+    N = 8
+    H = fermion_chain_h(N)
+    _, ψ = gf.ground_state(H; Nf = 3)
+    C = Matrix(gf.correlation_matrix(ψ))
+
+    @testset "Scalar multiplication" begin
+        for a in (2.0, -1.0, 2.0im, -0.5 + 0.3im, 3)
+            aψ = a * ψ
+            @test gf.trace(aψ) ≈ abs2(a)
+            @test gf.norm(aψ) ≈ abs(a)
+            @test gf.inner(ψ, aψ) ≈ a
+            @test gf.inner(aψ, aψ) ≈ abs2(a)
+            @test Matrix(gf.correlation_matrix(aψ; check_input = true)) ≈ C
+            @test gf.inner(ψ, ψ * a) ≈ a
+        end
+        @test gf.trace(0 * ψ) == 0
+        @test gf.logtrace(gf.normalize(2.0im * ψ)) == 0
+
+        _, vac = gf.ground_state(H; Nf = 0)
+        @test gf.trace(2.0 * vac) ≈ 4
+        @test_throws ErrorException -1.0 * vac
+        @test_throws ErrorException 2.0 * gf.thermal_state(H, 1.0)
+    end
+
+    @testset "Properties depend only on the ray" begin
+        ψ2 = 2.0im * ψ
+        @test gf.density(ψ2) ≈ gf.density(ψ)
+        @test gf.expect(H, ψ2) ≈ gf.expect(H, ψ)
+        @test gf.reduced_occupations(ψ2, 1:4) ≈ gf.reduced_occupations(ψ, 1:4)
+        @test gf.entanglement(ψ2, 1:4) ≈ gf.entanglement(ψ, 1:4)
+    end
+
+    @testset "Creation and annihilation scale with the norm" begin
+        ψ2 = 2.0im * ψ
+        v = randn(N)
+        for op in (gf.CreationOperator(1:N, v), gf.AnnihilationOperator(1:N, v))
+            ϕ = gf.apply(op, ψ)
+            ϕ2 = gf.apply(op, ψ2)
+            @test gf.trace(ϕ2) ≈ 4 * gf.trace(ϕ)
+            @test gf.correlation_matrix(ϕ2; check_input = true) ≈ gf.correlation_matrix(ϕ)
+            @test gf.inner(ϕ, ϕ2) ≈ 2im * gf.trace(ϕ)
+        end
+    end
+
+    @testset "Norms beyond Float64 range" begin
+        big = gf.GaussianState(gf.orbitals(ψ), gf.occupancy(ψ); logtrace = 2000.0)
+        @test gf.trace(big) == Inf
+        @test gf.logtrace(big) == 2000.0
+        @test gf.density(big) ≈ gf.density(ψ)
+    end
+end
+
+@testset "loginner" begin
+    N = 8
+    H = fermion_chain_h(N)
+    E0, ψ = gf.ground_state(H; Nf = 3)
+    ψt = gf.time_evolve(H + gf.add_hop(gf.GaussianOperator(N), 2, 3, 0.7), 0.4 - 0.2im, ψ)
+
+    @testset "Agrees with inner" begin
+        for (ϕ1, ϕ2) in ((ψ, ψ), (ψ, ψt), (ψt, ψ), (ψ, -2.0 * ψ), (ψt, 0.5im * ψt))
+            @test exp(gf.loginner(ϕ1, ϕ2)) ≈ gf.inner(ϕ1, ϕ2)
+        end
+        @test gf.loginner(ψ, -1.0 * ψ) ≈ π * im
+        @test gf.loginner(ψ, 0 * ψ) == -Inf
+        # inner keeps real results real
+        @test gf.inner(ψ, -2.0 * ψ) isa Float64
+    end
+
+    @testset "Large norms" begin
+        # ⟨ψ|e^{-τH}|ψ⟩ = e^{-τE0} overflows Float64 for τ = 1000
+        τ = 1000.0
+        ψτ = gf.time_evolve(H, -τ * im, ψ)
+        @test real(gf.loginner(ψ, ψτ)) ≈ -τ * E0
+        @test abs(imag(gf.loginner(ψ, ψτ))) < 1.0e-10
+        @test isinf(abs(gf.inner(ψ, ψτ)))
+    end
+
+    @testset "Small orbital overlaps" begin
+        # Occupied orbitals e_k and cos(θ) e_k + sin(θ) e_{n+k}, k = 1..n, whose
+        # overlap cos(θ)^n underflows Float64
+        n = 400
+        θ = acos(0.1)
+        Φ1 = zeros(2n, n)
+        Φ2 = zeros(2n, n)
+        for k in 1:n
+            Φ1[k, k] = 1
+            Φ2[k, k] = cos(θ)
+            Φ2[n + k, k] = sin(θ)
+        end
+        named(Φ) = gf.NamedArray(Φ, (1:(2n), 1:n), ("Labels", "Orbitals"))
+        ϕ1 = gf.GaussianState(named(Φ1), ones(n))
+        ϕ2 = gf.GaussianState(named(Φ2), ones(n))
+        @test gf.inner(ϕ1, ϕ2) == 0
+        @test gf.loginner(ϕ1, ϕ2) ≈ n * log(cos(θ))
+    end
+end

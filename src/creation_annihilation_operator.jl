@@ -130,18 +130,21 @@ end
 Act with the creation operator `Cdag` on the Gaussian state `ψ`, returning the
 resulting Gaussian state ``|\\tilde{\\psi}\\rangle = \\hat{v}^\\dagger |\\psi\\rangle``.
 
-The returned state has particle number ``N_f + 1`` and its correlation matrix is
+The returned state has particle number ``N_f + 1`` and its (normalized)
+correlation matrix is
 
 ```math
-C_{\\tilde{\\psi}} = \\|v_0\\|^2 \\, C_\\psi + v_0 v_0^\\dagger
+C_{\\tilde{\\psi}} = C_\\psi + \\hat{v}_0 \\hat{v}_0^\\dagger
 ```
 
-where ``v_0 = (1 - C_\\psi) v`` is the projection of the orbital vector ``v`` onto
-the unoccupied subspace of ``C_\\psi``.
+where ``C_\\psi`` is the normalized correlation matrix of `ψ`,
+``v_0 = (1 - C_\\psi) v`` is the projection of the orbital vector ``v`` onto
+the unoccupied subspace of ``C_\\psi``, and ``\\hat{v}_0 = v_0 / \\|v_0\\|``.
 
 The returned state is generally not normalized. Its `trace`
-gives ``\\langle\\tilde{\\psi}|\\tilde{\\psi}\\rangle = \\|v_0\\|^2``, which equals the
-probability of successfully creating the particle.
+gives ``\\langle\\tilde{\\psi}|\\tilde{\\psi}\\rangle = \\|v_0\\|^2 \\langle\\psi|\\psi\\rangle``.
+For a normalized `ψ` this is the probability of successfully creating the
+particle.
 
 Throws an error if the resulting state has near-zero norm (i.e. the orbital is
 already fully occupied).
@@ -168,9 +171,8 @@ function apply(Cdag::CreationOperator, ψ::GaussianState)
     Cm = Matrix(correlation_matrix(ψ))
     v0 = v - Cm * v
     nrm0 = norm(v0)
-    trace = nrm0^2
-    if trace < 1.0e-12
-        error(@sprintf("Nearly zero state in creation apply, trace = %.4E\n", trace))
+    if nrm0^2 < 1.0e-12
+        error(@sprintf("Nearly zero state in creation apply, |v0|² = %.4E\n", nrm0^2))
     end
     v0 /= nrm0
 
@@ -203,7 +205,7 @@ function apply(Cdag::CreationOperator, ψ::GaussianState)
     end
 
     ϕ_labeled = NamedArray(Φ_new, (labels(ψ), 1:length(f_new)), ("Labels", "N. Orbitals"))
-    return GaussianState(ϕ_labeled, f_new, trace)
+    return GaussianState(ϕ_labeled, f_new; logtrace = logtrace(ψ) + 2 * log(nrm0))
 end
 
 """
@@ -212,18 +214,21 @@ end
 Act with the annihilation operator `C` on the Gaussian state `ψ`, returning the
 resulting Gaussian state ``|\\tilde{\\eta}\\rangle = \\hat{w} |\\psi\\rangle``.
 
-The returned state has particle number ``N_f - 1`` and its correlation matrix is
+The returned state has particle number ``N_f - 1`` and its (normalized)
+correlation matrix is
 
 ```math
-C_{\\tilde{\\eta}} = \\|w_1\\|^2 \\, C_\\psi - w_1 w_1^\\dagger
+C_{\\tilde{\\eta}} = C_\\psi - \\hat{w}_1 \\hat{w}_1^\\dagger
 ```
 
-where ``w_1 = C_\\psi w`` is the projection of the orbital vector ``w`` onto
-the occupied subspace of ``C_\\psi``.
+where ``C_\\psi`` is the normalized correlation matrix of `ψ`,
+``w_1 = C_\\psi w`` is the projection of the orbital vector ``w`` onto
+the occupied subspace of ``C_\\psi``, and ``\\hat{w}_1 = w_1 / \\|w_1\\|``.
 
 The returned state is generally not normalized. Its `trace`
-gives ``\\langle\\tilde{\\eta}|\\tilde{\\eta}\\rangle = \\|w_1\\|^2``, which equals the
-probability of successfully annihilating the particle.
+gives ``\\langle\\tilde{\\eta}|\\tilde{\\eta}\\rangle = \\|w_1\\|^2 \\langle\\psi|\\psi\\rangle``.
+For a normalized `ψ` this is the probability of successfully annihilating the
+particle.
 
 Throws an error if the resulting state has near-zero norm (i.e. the orbital is
 unoccupied).
@@ -250,9 +255,8 @@ function apply(C::AnnihilationOperator, ψ::GaussianState)
     Cm = Matrix(correlation_matrix(ψ))
     w1 = Cm * w
     nrm1 = norm(w1)
-    trace = nrm1^2
-    if trace < 1.0e-12
-        error(@sprintf("Nearly zero state in annihilation apply, trace = %.4E\n", trace))
+    if nrm1^2 < 1.0e-12
+        error(@sprintf("Nearly zero state in annihilation apply, |w1|² = %.4E\n", nrm1^2))
     end
     w1 /= nrm1
 
@@ -278,18 +282,18 @@ function apply(C::AnnihilationOperator, ψ::GaussianState)
         # Thin QR of projected remaining occupied orbitals
         Q_raw = Matrix(la.qr(P).Q)[:, 1:(Nf - 1)]
 
-        # Sign fix: ensure det([α̂ | Φ_occ' Q_raw]) = +1
+        # Phase fix: ensure det([α̂ | Φ_occ' Q_raw]) = +1. M is unitary, so
+        # its determinant is a phase.
         # This guarantees inner(c_w ψ, c_v ψ) = w† C_ψ v for all w, v
         α_hat = Φ_occ' * w1
         α_hat ./= norm(α_hat)
         M = [α_hat Φ_occ' * Q_raw]
-        s = sign(real(la.det(M)))
-        Q_raw[:, 1] .*= s
+        Q_raw[:, 1] .*= conj(sign(la.det(M)))
 
         Φ_new = [Φ_unocc w1 Q_raw]
         f_new = [zeros(length(unocc) + 1); ones(Nf - 1)]
     end
 
     ϕ_labeled = NamedArray(Φ_new, (labels(ψ), 1:length(f_new)), ("Labels", "N. Orbitals"))
-    return GaussianState(ϕ_labeled, f_new, trace)
+    return GaussianState(ϕ_labeled, f_new; logtrace = logtrace(ψ) + 2 * log(nrm1))
 end

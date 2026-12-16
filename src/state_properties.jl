@@ -8,6 +8,10 @@ Compute the single-particle correlation matrix ``C_{ij} = \\langle c^\\dagger_i 
 for the state `ϕ`, given by ``C_{ij} = \\sum_n \\bar{d}^n_i \\, \\eta_n \\, d^j_n``
 where ``d^j_n`` are the orbitals and ``\\eta_n`` the occupancy values.
 
+The correlation matrix is normalized, i.e. it is
+``\\langle ϕ | c^\\dagger_i c_j | ϕ \\rangle / \\langle ϕ | ϕ \\rangle``.
+Multiply by [`trace`](@ref GaussianFermions.trace) for the unnormalized one.
+
 This formula assumes the orbitals of `ϕ` are orthonormal. Passing
 `check_input = true` verifies this (at a cost comparable to computing ``C``
 itself) and throws an error if it does not hold.
@@ -33,7 +37,7 @@ C = gf.correlation_matrix(ϕ)
 function correlation_matrix(ϕ::GaussianState; labels = labels(ϕ), check_input = false)
     check_input && check_orthonormal(ϕ)
     orbs = Matrix(orbitals(ϕ)[labels, :])
-    C = trace(ϕ) * (conj.(orbs) * la.Diagonal(occupancy(ϕ)) * transpose(orbs))
+    C = conj.(orbs) * la.Diagonal(occupancy(ϕ)) * transpose(orbs)
     return NamedArray(C, (labels, labels), ("Labels", "Labels"))
 end
 
@@ -58,7 +62,7 @@ gf.density(ϕ)
 ```
 """
 function density(ϕ::GaussianState; kws...)
-    return la.diag(correlation_matrix(ϕ; kws...)) / trace(ϕ)
+    return la.diag(correlation_matrix(ϕ; kws...))
 end
 
 """
@@ -76,14 +80,50 @@ function nparticles(ϕ::GaussianState; tol = 1.0e-3)
     return npart
 end
 
+"""
+    inner(ϕ::GaussianState, ψ::GaussianState; tol = 1.0e-6)
+
+Return the overlap ``\\langle ϕ | ψ \\rangle`` of the pure states `ϕ` and `ψ`,
+including their norms. Orbitals whose occupancy is within `tol` of 1 count as
+occupied.
+
+The overlap can overflow or underflow when the norms of the states or the
+overlap of their orbitals are far from 1; see
+[`loginner`](@ref GaussianFermions.loginner) for its logarithm, which does not.
+"""
 function inner(ϕ::GaussianState, ψ::GaussianState; tol = 1.0e-6)
+    log_abs, phase = log_abs_inner(ϕ, ψ; tol)
+    return phase * exp(log_abs)
+end
+
+"""
+    loginner(ϕ::GaussianState, ψ::GaussianState; tol = 1.0e-6)
+
+Return the logarithm of the overlap ``\\langle ϕ | ψ \\rangle`` of the pure
+states `ϕ` and `ψ`, as a complex number whose real part is
+``\\log |\\langle ϕ | ψ \\rangle|`` and whose imaginary part is its phase, in
+``(-π, π]``. It is `-Inf` when the overlap is zero.
+
+Unlike [`inner`](@ref GaussianFermions.inner), it stays finite for overlaps far
+outside the range of `Float64`, such as those of states evolved over long
+imaginary times or with many particles.
+"""
+function loginner(ϕ::GaussianState, ψ::GaussianState; tol = 1.0e-6)
+    log_abs, phase = log_abs_inner(ϕ, ψ; tol)
+    return complex(log_abs, angle(phase))
+end
+
+# log |⟨ϕ|ψ⟩| and the phase of ⟨ϕ|ψ⟩, from the determinant of the overlaps of
+# the occupied orbitals
+function log_abs_inner(ϕ::GaussianState, ψ::GaussianState; tol)
     if !(ispure(ϕ) && ispure(ψ))
         error("`inner` currently implemented for pure states only")
     end
     M = orbitals(ϕ)' * orbitals(ψ)
     ϕset = findall(ν -> isapprox(1.0, ν; atol = tol), occupancy(ϕ))
     ψset = findall(ν -> isapprox(1.0, ν; atol = tol), occupancy(ψ))
-    return la.det(M[ϕset, ψset]) * norm(ϕ) * norm(ψ)
+    log_abs_det, phase = la.logabsdet(M[ϕset, ψset])
+    return log_abs_det + (logtrace(ϕ) + logtrace(ψ)) / 2, phase
 end
 
 """
@@ -95,8 +135,8 @@ entanglement property of a Gaussian state. They are clamped to ``[0, 1]``,
 where rounding can otherwise put them a hair outside.
 
 For ``x`` labels and ``N`` orbitals the ``x \\times x`` matrix
-``C_{AA} = t \\bar{\\Phi}_A \\eta \\Phi_A^T`` and the ``N \\times N`` matrix
-``t \\sqrt{\\eta} \\overline{\\Phi_A^\\dagger \\Phi_A} \\sqrt{\\eta}`` share their
+``C_{AA} = \\bar{\\Phi}_A \\eta \\Phi_A^T`` and the ``N \\times N`` matrix
+``\\sqrt{\\eta} \\overline{\\Phi_A^\\dagger \\Phi_A} \\sqrt{\\eta}`` share their
 nonzero spectrum, so the smaller one is diagonalized; the eigenvalues dropped
 that way are exactly zero and contribute to nothing.
 """
@@ -108,7 +148,7 @@ function reduced_occupations(ϕ::GaussianState, labels)
     else
         sqrt(η) * conj.(Φ' * Φ) * sqrt(η)
     end
-    return clamp.(la.eigvals(la.Hermitian(trace(ϕ) * M)), 0.0, 1.0)
+    return clamp.(la.eigvals(la.Hermitian(M)), 0.0, 1.0)
 end
 
 """

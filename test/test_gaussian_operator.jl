@@ -206,7 +206,8 @@ end
     E0, ϕ0 = gf.ground_state(H)
     @test gf.expect(H, ϕ0) ≈ E0
 
+    # expect is normalized, so it does not depend on the norm of the state
     a = 0.2
     ϕ0a = ϕ0 * a
-    @test gf.expect(H, ϕ0a) ≈ E0 * a^2
+    @test gf.expect(H, ϕ0a) ≈ E0
 end

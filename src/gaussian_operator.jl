@@ -225,8 +225,8 @@ end
 """
     expect(G::GaussianOperator, ψ::GaussianState)
 
-Compute the expectation value ``\\langle ψ | G | ψ \\rangle`` of the operator `G`
-in the Gaussian state `ψ`.
+Compute the expectation value ``\\langle ψ | G | ψ \\rangle / \\langle ψ | ψ \\rangle``
+of the operator `G` in the Gaussian state `ψ`.
 
 # Example
 
@@ -339,14 +339,17 @@ efficiently.
 
 Times can be real or complex. A real time gives unitary evolution, which keeps
 the orbitals orthonormal. A complex time does not, so the evolved orbitals are
-re-orthonormalized with [`orthonormalize`](@ref GaussianFermions.orthonormalize), which keeps the phase of the
-state but not its norm: the `trace` is carried over unchanged. Complex times
-are only supported for pure states.
+re-orthonormalized as in [`orthonormalize`](@ref GaussianFermions.orthonormalize)
+and the change in norm is recorded in
+[`logtrace`](@ref GaussianFermions.logtrace). Complex times are only supported
+for pure states.
 
-The evolved occupied orbitals become nearly parallel as ``|\\mathrm{Im}\\,t|``
-grows, so a single large imaginary-time step loses accuracy once their
-conditioning reaches machine precision. For long imaginary-time evolution,
-take repeated moderate steps.
+The imaginary part of a time is split internally into sub-steps, each followed
+by a QR decomposition of the occupied orbitals, so that the evolved orbitals
+never become too close to parallel to resolve. A single large imaginary-time
+step is therefore accurate, at a cost that grows linearly with
+``|\\mathrm{Im}\\,t| (ϵ_\\mathrm{max} - ϵ_\\mathrm{min})``, where the ``ϵ``
+are the single-particle energies of `H`.
 
 # Example
 
@@ -370,18 +373,45 @@ function time_evolve(H::GaussianOperator, times, ψ::GaussianState)
     V = Matrix(V)
     # Orbitals in the eigenbasis of H, computed once for all times
     A = V' * Matrix(orbitals(ψ))
-    orbital_names = Tuple(names(orbitals(ψ)))
-    orbital_dimnames = Tuple(dimnames(orbitals(ψ)))
+    occ = findall(>(0.5), occupancy(ψ))
     return map(times) do t
-        # Factor out the real scale |e^{-iϵ*t}| of the largest factor to avoid
-        # overflow; it only changes the norm, which is not tracked here.
-        τ = imag(t)
-        ϵ_max = τ > 0 ? maximum(ϵ) : minimum(ϵ)
-        factors = @. exp(-im * real(t) * ϵ + τ * (ϵ - ϵ_max))
-        orbs = NamedArray(V * la.Diagonal(factors) * A, orbital_names, orbital_dimnames)
-        ψt = GaussianState(orbs, occupancy(ψ), trace(ψ))
+        # e^{-iϵt} = e^{-iϵ Re(t)} e^{ϵ Im(t)}: the first factor is unitary
+        At = exp.(-im * real(t) * ϵ) .* A
+        Δlogtrace = 0.0
+        if !isreal(t)
+            At[:, occ], Δlogtrace = evolve_imaginary(ϵ, imag(t), At[:, occ])
+        end
+        ψt = GaussianState(
+            named_orbitals(ψ, V * At), occupancy(ψ); logtrace = logtrace(ψ) + Δlogtrace
+        )
+        # Completes the unoccupied orbitals to an orthonormal set
         return isreal(t) ? ψt : orthonormalize(ψt)
     end
+end
+
+# Largest spread, as a logarithm, between the factors e^{ϵτ} of one sub-step
+# of `evolve_imaginary`
+const max_log_spread = 8.0
+
+# Multiply the orthonormal columns of A (orbitals in the eigenbasis of H) by
+# e^{ϵτ} and re-orthonormalize them, returning the new columns and the change
+# in log trace. The evolution is split into sub-steps over which the factors
+# e^{ϵδ} differ by at most e^{max_log_spread}, followed each by a QR, so that
+# neither rounding nor underflow can remove a direction from the span.
+function evolve_imaginary(ϵ, τ, A)
+    size(A, 2) == 0 && return A, 0.0
+    n_steps = max(1, ceil(Int, abs(τ) * (maximum(ϵ) - minimum(ϵ)) / max_log_spread))
+    δ = τ / n_steps
+    # Factor out the largest e^{ϵδ} so no factor exceeds 1, and add it back
+    # to the trace: it scales each of the columns of A
+    ϵ_ref = δ > 0 ? maximum(ϵ) : minimum(ϵ)
+    factors = exp.(δ * (ϵ .- ϵ_ref))
+    Δlogtrace = 0.0
+    for _ in 1:n_steps
+        A, R_diag = positive_qr(factors .* A)
+        Δlogtrace += 2 * (size(A, 2) * δ * ϵ_ref + sum(log, R_diag))
+    end
+    return A, Δlogtrace
 end
 
 """
