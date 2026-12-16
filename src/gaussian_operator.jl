@@ -345,7 +345,7 @@ and the change in norm is recorded in
 for pure states.
 
 The imaginary part of a time is split internally into sub-steps, each followed
-by a QR decomposition of the occupied orbitals, so that the evolved orbitals
+by a QR decomposition of the orbitals, so that the evolved orbitals
 never become too close to parallel to resolve. A single large imaginary-time
 step is therefore accurate, at a cost that grows linearly with
 ``|\\mathrm{Im}\\,t| (ϵ_\\mathrm{max} - ϵ_\\mathrm{min})``, where the ``ϵ``
@@ -373,19 +373,16 @@ function time_evolve(H::GaussianOperator, times, ψ::GaussianState)
     V = Matrix(V)
     # Orbitals in the eigenbasis of H, computed once for all times
     A = V' * Matrix(orbitals(ψ))
-    occ = findall(>(0.5), occupancy(ψ))
     return map(times) do t
         # e^{-iϵt} = e^{-iϵ Re(t)} e^{ϵ Im(t)}: the first factor is unitary
         At = exp.(-im * real(t) * ϵ) .* A
         Δlogtrace = 0.0
         if !isreal(t)
-            At[:, occ], Δlogtrace = evolve_imaginary(ϵ, imag(t), At[:, occ])
+            At, Δlogtrace = evolve_imaginary(ϵ, imag(t), At)
         end
-        ψt = GaussianState(
+        return GaussianState(
             named_orbitals(ψ, V * At), occupancy(ψ); logtrace = logtrace(ψ) + Δlogtrace
         )
-        # Completes the unoccupied orbitals to an orthonormal set
-        return isreal(t) ? ψt : orthonormalize(ψt)
     end
 end
 

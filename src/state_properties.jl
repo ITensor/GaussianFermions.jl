@@ -68,36 +68,31 @@ end
 """
     nparticles(ϕ::GaussianState)
 
-Return the number of particles in the state `ϕ`.
+Return the number of particles in the pure state `ϕ`, which is its number of
+orbitals.
 """
-function nparticles(ϕ::GaussianState; tol = 1.0e-3)
+function nparticles(ϕ::GaussianState)
     ispure(ϕ) || error("nparticles currently only defined for pure Gaussian states")
-    tot_density = sum(density(ϕ))
-    npart = round(Int, tot_density)
-    if abs(npart - tot_density) > tol
-        error("State does not have an integer number of particles")
-    end
-    return npart
+    return length(occupancy(ϕ))
 end
 
 """
-    inner(ϕ::GaussianState, ψ::GaussianState; tol = 1.0e-6)
+    inner(ϕ::GaussianState, ψ::GaussianState)
 
 Return the overlap ``\\langle ϕ | ψ \\rangle`` of the pure states `ϕ` and `ψ`,
-including their norms. Orbitals whose occupancy is within `tol` of 1 count as
-occupied.
+including their norms.
 
 The overlap can overflow or underflow when the norms of the states or the
 overlap of their orbitals are far from 1; see
 [`loginner`](@ref GaussianFermions.loginner) for its logarithm, which does not.
 """
-function inner(ϕ::GaussianState, ψ::GaussianState; tol = 1.0e-6)
-    log_abs, phase = log_abs_inner(ϕ, ψ; tol)
+function inner(ϕ::GaussianState, ψ::GaussianState)
+    log_abs, phase = log_abs_inner(ϕ, ψ)
     return phase * exp(log_abs)
 end
 
 """
-    loginner(ϕ::GaussianState, ψ::GaussianState; tol = 1.0e-6)
+    loginner(ϕ::GaussianState, ψ::GaussianState)
 
 Return the logarithm of the overlap ``\\langle ϕ | ψ \\rangle`` of the pure
 states `ϕ` and `ψ`, as a complex number whose real part is
@@ -108,21 +103,19 @@ Unlike [`inner`](@ref GaussianFermions.inner), it stays finite for overlaps far
 outside the range of `Float64`, such as those of states evolved over long
 imaginary times or with many particles.
 """
-function loginner(ϕ::GaussianState, ψ::GaussianState; tol = 1.0e-6)
-    log_abs, phase = log_abs_inner(ϕ, ψ; tol)
+function loginner(ϕ::GaussianState, ψ::GaussianState)
+    log_abs, phase = log_abs_inner(ϕ, ψ)
     return complex(log_abs, angle(phase))
 end
 
 # log |⟨ϕ|ψ⟩| and the phase of ⟨ϕ|ψ⟩, from the determinant of the overlaps of
-# the occupied orbitals
-function log_abs_inner(ϕ::GaussianState, ψ::GaussianState; tol)
+# the orbitals, which are all occupied
+function log_abs_inner(ϕ::GaussianState, ψ::GaussianState)
     if !(ispure(ϕ) && ispure(ψ))
         error("`inner` currently implemented for pure states only")
     end
-    M = orbitals(ϕ)' * orbitals(ψ)
-    ϕset = findall(ν -> isapprox(1.0, ν; atol = tol), occupancy(ϕ))
-    ψset = findall(ν -> isapprox(1.0, ν; atol = tol), occupancy(ψ))
-    log_abs_det, phase = la.logabsdet(M[ϕset, ψset])
+    M = Matrix(orbitals(ϕ))' * Matrix(orbitals(ψ))
+    log_abs_det, phase = la.logabsdet(M)
     return log_abs_det + (logtrace(ϕ) + logtrace(ψ)) / 2, phase
 end
 

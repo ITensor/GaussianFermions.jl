@@ -39,3 +39,9 @@ Base.:*(::Number, ::GaussianFermions.GaussianState)
 GaussianFermions.orthonormalize
 GaussianFermions.check_orthonormal
 ```
+
+## Tolerance
+
+```@docs
+GaussianFermions.default_tolerance
+```

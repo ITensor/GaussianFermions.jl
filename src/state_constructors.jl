@@ -29,7 +29,8 @@ Diagonalizes the hopping matrix to obtain single-particle energies
 The ground state energy is ``E_0 = \\sum_{n=1}^{N_f} \\epsilon_n``.
 
 Returns a tuple `(E0, ϕ0)` where `E0` is the ground state energy and
-`ϕ0` is the corresponding [`GaussianState`](@ref).
+`ϕ0` is the corresponding [`GaussianState`](@ref), which stores only the
+occupied orbitals.
 
 # Example
 

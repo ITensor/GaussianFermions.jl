@@ -21,8 +21,10 @@ a combined site-spin label, or a more abstract label such as a momentum or verte
 In GaussianFermions.jl, a Gaussian state is represented by a
 [`GaussianState`](@ref GaussianFermions.GaussianState), which stores the orbital
 matrix ``d^j_m`` (accessed via [`orbitals`](@ref GaussianFermions.orbitals)) and
-an occupancy vector ``\eta_m`` (accessed via [`occupancy`](@ref GaussianFermions.occupancy))
-indicating which orbitals are occupied.
+an occupancy vector ``\eta_m`` (accessed via [`occupancy`](@ref GaussianFermions.occupancy)).
+Only orbitals with nonzero occupancy are stored, since empty orbitals do not
+contribute to the state. So the orbital matrix of a pure state with ``N``
+fermions on ``L`` modes is ``L \times N``, with every ``\eta_m = 1``.
 
 ## Mode Labels
 

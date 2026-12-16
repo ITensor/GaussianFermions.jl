@@ -146,8 +146,8 @@ gives ``\\langle\\tilde{\\psi}|\\tilde{\\psi}\\rangle = \\|v_0\\|^2 \\langle\\ps
 For a normalized `ψ` this is the probability of successfully creating the
 particle.
 
-Throws an error if the resulting state has near-zero norm (i.e. the orbital is
-already fully occupied).
+Throws an error if `ψ` is not pure, or if the resulting state has near-zero
+norm (i.e. the orbital is already fully occupied).
 
 # Example
 
@@ -167,45 +167,21 @@ Cd = gf.CreationOperator(1:4, v)
 ```
 """
 function apply(Cdag::CreationOperator, ψ::GaussianState)
+    ispure(ψ) || error("apply is only defined for pure states")
     v = Vector(Cdag.orbital)
     Cm = Matrix(correlation_matrix(ψ))
     v0 = v - Cm * v
     nrm0 = norm(v0)
-    if nrm0^2 < 1.0e-12
+    if nrm0^2 < default_tolerance()
         error(@sprintf("Nearly zero state in creation apply, |v0|² = %.4E\n", nrm0^2))
     end
     v0 /= nrm0
 
-    tol = 1.0e-6
-    f = occupancy(ψ)
-    occ = findall(ν -> isapprox(1.0, ν; atol = tol), f)
-    unocc = findall(ν -> isapprox(0.0, ν; atol = tol), f)
-    Φ = Matrix(orbitals(ψ))
-    Φ_occ = Φ[:, occ]
-    Φ_unocc = Φ[:, unocc]
-    N_unocc = length(unocc)
-
-    if N_unocc == 1
-        # v0 is the only unoccupied orbital; all modes become occupied
-        Φ_new = [Φ_occ v0]
-        f_new = ones(length(f))
-    else
-        # Project v0 out of each unoccupied orbital and drop the most-aligned one
-        drop = argmax(abs.(Φ_unocc' * v0))
-        keep = deleteat!(collect(1:N_unocc), drop)
-        P = Φ_unocc[:, keep] .- v0 .* (v0' * Φ_unocc[:, keep])
-
-        # Thin QR of projected remaining unoccupied orbitals
-        Q_raw = Matrix(la.qr(P).Q)[:, 1:(N_unocc - 1)]
-
-        # v0 is uniquely determined (no sign ambiguity); Q_raw is unoccupied
-        # so its sign does not affect inner products or observables
-        Φ_new = [Φ_occ Q_raw v0]
-        f_new = [ones(length(occ)); zeros(N_unocc - 1); 1.0]
-    end
-
-    ϕ_labeled = NamedArray(Φ_new, (labels(ψ), 1:length(f_new)), ("Labels", "N. Orbitals"))
-    return GaussianState(ϕ_labeled, f_new; logtrace = logtrace(ψ) + 2 * log(nrm0))
+    # v0 is orthogonal to the orbitals of ψ, and is appended to them
+    Φ_new = [Matrix(orbitals(ψ)) v0]
+    N_new = size(Φ_new, 2)
+    ϕ_labeled = NamedArray(Φ_new, (labels(ψ), 1:N_new), ("Labels", "N. Orbitals"))
+    return GaussianState(ϕ_labeled, ones(N_new); logtrace = logtrace(ψ) + 2 * log(nrm0))
 end
 
 """
@@ -230,8 +206,8 @@ gives ``\\langle\\tilde{\\eta}|\\tilde{\\eta}\\rangle = \\|w_1\\|^2 \\langle\\ps
 For a normalized `ψ` this is the probability of successfully annihilating the
 particle.
 
-Throws an error if the resulting state has near-zero norm (i.e. the orbital is
-unoccupied).
+Throws an error if `ψ` is not pure, or if the resulting state has near-zero
+norm (i.e. the orbital is unoccupied).
 
 # Example
 
@@ -251,28 +227,22 @@ C = gf.AnnihilationOperator(1:4, w)
 ```
 """
 function apply(C::AnnihilationOperator, ψ::GaussianState)
+    ispure(ψ) || error("apply is only defined for pure states")
     w = Vector(C.orbital)
     Cm = Matrix(correlation_matrix(ψ))
     w1 = Cm * w
     nrm1 = norm(w1)
-    if nrm1^2 < 1.0e-12
+    if nrm1^2 < default_tolerance()
         error(@sprintf("Nearly zero state in annihilation apply, |w1|² = %.4E\n", nrm1^2))
     end
     w1 /= nrm1
 
-    tol = 1.0e-6
-    f = occupancy(ψ)
-    occ = findall(ν -> isapprox(1.0, ν; atol = tol), f)
-    unocc = findall(ν -> isapprox(0.0, ν; atol = tol), f)
-    Φ = Matrix(orbitals(ψ))
-    Φ_occ = Φ[:, occ]
-    Φ_unocc = Φ[:, unocc]
-    Nf = length(occ)
+    Φ_occ = Matrix(orbitals(ψ))
+    Nf = size(Φ_occ, 2)
 
     if Nf == 1
-        # After annihilation: 0 occupied orbitals; w1 becomes unoccupied
-        Φ_new = [Φ_unocc w1]
-        f_new = zeros(length(f))
+        # After annihilation no orbitals remain: the vacuum
+        Φ_new = zeros(eltype(Φ_occ), length(w1), 0)
     else
         # Project w1 out of each occupied orbital and drop the most-aligned one
         drop = argmax(abs.(Φ_occ' * w1))
@@ -290,9 +260,9 @@ function apply(C::AnnihilationOperator, ψ::GaussianState)
         M = [α_hat Φ_occ' * Q_raw]
         Q_raw[:, 1] .*= conj(sign(la.det(M)))
 
-        Φ_new = [Φ_unocc w1 Q_raw]
-        f_new = [zeros(length(unocc) + 1); ones(Nf - 1)]
+        Φ_new = Q_raw
     end
+    f_new = ones(Nf - 1)
 
     ϕ_labeled = NamedArray(Φ_new, (labels(ψ), 1:length(f_new)), ("Labels", "N. Orbitals"))
     return GaussianState(ϕ_labeled, f_new; logtrace = logtrace(ψ) + 2 * log(nrm1))
