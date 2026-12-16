@@ -144,16 +144,29 @@ end
         @test sum(real, gf.density(ϕt)) ≈ Nf
     end
 
-    @testset "Phase is preserved" begin
-        # ⟨ϕ0|e^{-iHt}|ϕ0⟩ = det(Φ₀† K Φ₀) up to a positive factor
-        t = 0.7 - 0.3im
+    @testset "Overlap and norm match exact values" begin
         ϵ, V = gf.energies_states(H)
-        K = Matrix(V) * Diagonal(exp.(-im * t * ϵ)) * Matrix(V)'
         occ = findall(>(0.5), gf.occupancy(ϕ0))
         Φ0 = Matrix(gf.orbitals(ϕ0))[:, occ]
-        exact = det(Φ0' * K * Φ0)
-        ovlp = gf.inner(ϕ0, gf.time_evolve(H, t, ϕ0))
-        @test ovlp / abs(ovlp) ≈ exact / abs(exact)
+        for t in (0.7, 0.7 - 0.3im, -2.0im, 1.0im)
+            K = Matrix(V) * Diagonal(exp.(-im * t * ϵ)) * Matrix(V)'
+            ϕt = gf.time_evolve(H, t, ϕ0)
+            # ⟨ϕ0|e^{-iHt}|ϕ0⟩ = det(Φ₀† K Φ₀)
+            @test gf.inner(ϕ0, ϕt) ≈ det(Φ0' * K * Φ0)
+            # ⟨ϕt|ϕt⟩ = det(Φ₀† K† K Φ₀)
+            @test gf.logtrace(ϕt) ≈ log(real(det(Φ0' * K' * K * Φ0))) atol = 1.0e-12
+        end
+    end
+
+    @testset "Norm accumulates over steps and stays finite" begin
+        ϕ1 = gf.time_evolve(H, -1.0im, ϕ0)
+        ϕ2 = gf.time_evolve(H, -0.4im, gf.time_evolve(H, -0.6im, ϕ0))
+        @test gf.logtrace(ϕ2) ≈ gf.logtrace(ϕ1)
+        # ⟨ϕg|e^{-2τH}|ϕg⟩ = e^{-2τE0}, far beyond the range of Float64
+        τ = 1000.0
+        ϕgτ = gf.time_evolve(H, -τ * im, ϕg)
+        @test gf.logtrace(ϕgτ) ≈ -2 * τ * E0
+        @test gf.density(ϕgτ) ≈ gf.density(ϕg)
     end
 
     @testset "Unoccupied orbitals listed first" begin
@@ -171,7 +184,7 @@ end
             ϕτ = gf.time_evolve(H, -0.5im, ϕτ)
         end
         @test gf.expect(H, ϕτ) ≈ E0 atol = 1.0e-8
-        @test abs(gf.inner(ϕg, ϕτ)) ≈ 1 atol = 1.0e-8
+        @test abs(gf.inner(ϕg, gf.normalize(ϕτ))) ≈ 1 atol = 1.0e-8
     end
 
     @testset "Time range matches single steps" begin

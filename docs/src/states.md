@@ -23,6 +23,16 @@ GaussianFermions.ispure
 GaussianFermions.has_spin
 ```
 
+## Norm
+
+```@docs
+GaussianFermions.trace
+GaussianFermions.logtrace
+GaussianFermions.norm(::GaussianFermions.GaussianState)
+GaussianFermions.normalize
+Base.:*(::Number, ::GaussianFermions.GaussianState)
+```
+
 ## Orthonormality
 
 ```@docs

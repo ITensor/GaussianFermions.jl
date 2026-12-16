@@ -147,4 +147,30 @@ include("utilities/hamiltonians.jl")
         inner_uv = (gf.trace(ψuv) - gf.trace(ψu) - gf.trace(ψv)) / 2
         @test inner_uv ≈ real(u' * IC0 * v) atol = 1.0e-12
     end
+
+    # ──────────────────────────────────────────────────────────────────────────────
+    # Gauge invariance: mixing the occupied orbitals by a unitary U with
+    # det U = 1 leaves the many-body state unchanged, so applying an operator
+    # must give the same state as for the original (real) orbitals.
+    # ──────────────────────────────────────────────────────────────────────────────
+
+    @testset "Complex orbitals give the same states" begin
+        occ = findall(>(0.5), gf.occupancy(ψ0))
+        U = Matrix(la.qr(randn(ComplexF64, Nf, Nf)).Q)
+        U[:, 1] .*= conj(la.det(U))
+        orbs = gf.orbitals(ψ0) .* (1.0 + 0im)
+        orbs[:, occ] = Matrix(orbs[:, occ]) * U
+        ψg = gf.GaussianState(orbs, gf.occupancy(ψ0))
+        @test gf.inner(ψ0, ψg) ≈ 1
+
+        u = randn(ComplexF64, N)
+        v = randn(ComplexF64, N)
+        for Op in (gf.AnnihilationOperator, gf.CreationOperator)
+            ψu = gf.apply(Op(1:N, u), ψ0)
+            ψv = gf.apply(Op(1:N, v), ψ0)
+            ψv_g = gf.apply(Op(1:N, v), ψg)
+            @test gf.inner(ψu, ψv_g) ≈ gf.inner(ψu, ψv)
+            @test gf.inner(ψv_g, ψv_g) ≈ gf.trace(ψv)
+        end
+    end
 end
